@@ -1,0 +1,31 @@
+menu "Velnet"
+    comment "W5500-Pins (Standard: Waveshare ESP32-S3-ETH / ESP32-S3-POE-ETH)"
+    config VELNET_ETH_MOSI
+        int "MOSI"
+        default 11
+    config VELNET_ETH_MISO
+        int "MISO"
+        default 12
+    config VELNET_ETH_SCLK
+        int "SCLK"
+        default 13
+    config VELNET_ETH_CS
+        int "CS"
+        default 14
+    config VELNET_ETH_INT
+        int "INT"
+        default 10
+    config VELNET_ETH_RST
+        int "RST"
+        default 9
+    config VELNET_ETH_SPI_MHZ
+        int "SPI-Takt in MHz"
+        range 5 40
+        default 20
+    config VELNET_AP_TX_DBM
+        int "Angenommene Sendeleistung der Access Points (dBm)"
+        range 0 30
+        default 20
+        help
+            Grundlage der Daempfungsschaetzung. 20 dBm ist das EU-Limit bei 2,4 GHz.
+endmenu

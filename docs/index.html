@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#eef1f3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#14191d" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Velnet</title>
+<style>
+:root{
+  --bg:#eef1f3; --card:#fff; --ink:#14202a; --dim:#55636e; --line:#d5dce1;
+  --act:#0b5cad; --act-ink:#fff; --tape:#ffd21f; --tape-ink:#15130a;
+  --good:#1c7f4b; --mid:#9a6200; --bad:#bf2f24;
+  --mono:ui-monospace,"SF Mono",Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#14191d; --card:#1e252b; --ink:#eaf0f4; --dim:#9fadb8; --line:#323c44;
+  --act:#6fb4ff; --act-ink:#08192b; --good:#5ed396; --mid:#f0b548; --bad:#ff8b80;
+}}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:17px/1.4 -apple-system,system-ui,sans-serif;
+  -webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;
+  padding:env(safe-area-inset-top) 16px calc(88px + env(safe-area-inset-bottom));max-width:560px;margin:auto}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+button:disabled{opacity:.45}
+.btn{display:block;width:100%;min-height:52px;padding:12px 18px;border-radius:12px;font-weight:600;background:var(--act);color:var(--act-ink)}
+.btn.alt{background:none;color:var(--act);box-shadow:inset 0 0 0 1.5px var(--line)}
+header{display:flex;align-items:center;gap:10px;min-height:56px}
+header b{font-size:20px;flex:1}
+header span{color:var(--dim);font-size:15px}
+header button{color:var(--act);min-height:44px;padding:0 4px;font-size:15px}
+h2{font-size:17px;margin:24px 0 8px}
+.card{background:var(--card);border-radius:14px;padding:16px}
+.dim{color:var(--dim)} .small{font-size:15px}
+#msg{position:sticky;top:8px;z-index:2;background:var(--bad);color:var(--bg);border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:15px}
+
+/* Start */
+#start{padding-top:9vh}
+#start h1{font-size:34px;line-height:1.15;letter-spacing:-.02em;margin-bottom:12px}
+#start p{margin-bottom:24px;color:var(--dim)}
+#start .btn+.btn{margin-top:12px}
+#start .note{margin:20px 0 0;font-size:15px}
+
+/* Portetikett */
+.nbr{margin-bottom:16px}
+.tape{display:block;background:var(--tape);color:var(--tape-ink);border-radius:4px;padding:12px 14px;
+  font:700 34px/1.1 var(--mono);letter-spacing:-.02em;overflow-wrap:anywhere}
+.nbr .sw{font-size:22px;font-weight:650;margin:14px 0 2px;overflow-wrap:anywhere}
+dl{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin-top:14px;font-size:16px}
+dt{color:var(--dim)} dd{text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.vl{list-style:none;padding:0;margin-top:14px;border-top:1px solid var(--line)}
+.vl li{display:flex;gap:12px;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--line)}
+.vl li:last-child{border:0;padding-bottom:0}
+.vl b{font:650 17px var(--mono);min-width:3.2em}
+.vl span{flex:1;overflow-wrap:anywhere} .vl em{font-style:normal;font-size:14px;color:var(--dim)}
+
+/* WLAN */
+.ap{display:grid;grid-template-columns:1fr auto;gap:2px 12px;width:100%;text-align:left;padding:13px 0;border-bottom:1px solid var(--line)}
+#aps .ap:last-child{border:0}
+#aps{padding:3px 16px}
+.ap b{font-weight:600;overflow-wrap:anywhere} .ap i{font:650 17px var(--mono);text-align:right}
+.ap small{font-size:14px;color:var(--dim);grid-column:1}
+.ap small:last-child{grid-column:2;text-align:right}
+.good{color:var(--good)!important}.mid{color:var(--mid)!important}.bad{color:var(--bad)!important}
+#big{font:700 76px/1 var(--mono);letter-spacing:-.05em;margin-top:8px}
+#big small{font:500 20px -apple-system,system-ui,sans-serif;letter-spacing:0;color:var(--dim);margin-left:8px}
+canvas{display:block;width:100%;height:150px;margin:16px 0 4px}
+#mview .btn{margin-top:12px}
+nav{position:fixed;inset:auto 0 0;background:var(--card);border-top:1px solid var(--line);
+  padding:6px 16px calc(6px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:8px}
+nav button{flex:1;max-width:264px;min-height:48px;border-radius:10px;font-weight:600;color:var(--dim)}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+</style>
+</head>
+<body>
+<header id="top" hidden><b id="dev"></b><span id="state"></span><button id="bye">Trennen</button></header>
+<div id="msg" role="alert" hidden></div>
+
+<main id="start">
+  <h1>Welcher Port ist das?</h1>
+  <p>Velnet zeigt Switch, Port und VLANs der Netzwerkdose und misst das WLAN.</p>
+  <button class="btn" id="connect">Mit Velnet verbinden</button>
+  <button class="btn alt" id="demo">Demo ansehen</button>
+  <p class="note" id="nobt" hidden></p>
+</main>
+
+<main id="lan" hidden>
+  <div id="nbrs"></div>
+  <div class="card" id="linkcard"></div>
+  <button class="btn alt" id="reload" style="margin-top:16px">Neu abfragen</button>
+</main>
+
+<main id="wlan" hidden>
+  <section id="lview">
+    <button class="btn" id="scan">WLANs suchen</button>
+    <p class="dim small" id="hint" style="margin-top:12px">Nur 2,4 GHz. Danach ein WLAN antippen, um es live zu messen.</p>
+    <div id="found" hidden>
+      <h2 id="best"></h2>
+      <div class="card" id="aps"></div>
+    </div>
+  </section>
+  <section id="mview" hidden>
+    <div class="card">
+      <div class="small dim" id="mname"></div>
+      <div id="big" aria-live="off"></div>
+      <div id="qual" class="small" style="margin-top:6px"></div>
+      <canvas id="graph" role="img" aria-label="Verlauf des Signalpegels"></canvas>
+      <dl id="mdata"></dl>
+    </div>
+    <button class="btn" id="ref">Bezugspunkt hier setzen</button>
+    <p class="dim small" id="reftip" style="margin-top:10px"></p>
+    <button class="btn alt" id="stop">Messung beenden</button>
+  </section>
+</main>
+
+<nav id="tabs" role="tablist" hidden>
+  <button role="tab" data-tab="lan" aria-selected="true">LAN</button>
+  <button role="tab" data-tab="wlan" aria-selected="false">WLAN</button>
+</nav>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const NUS = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+const RX  = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
+const TX  = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+
+let link = null;            // { send(text), close() }
+let tab = 'lan';
+let lan, nbrs, aps, meas;   // Zustand
+const reset = () => { lan = null; nbrs = new Map(); aps = []; meas = null; };
+reset();
+
+// Alle Geraetedaten (SSIDs, Switch-Namen) sind fremd: nur als Text einsetzen, nie als HTML.
+function el(tag, cls, ...kids) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  e.append(...kids.filter(k => k !== null && k !== undefined && k !== ''));
+  return e;
+}
+function rows(dl, pairs) {
+  dl.replaceChildren(...pairs.filter(p => p[1]).flatMap(([k, v]) => [el('dt', '', k), el('dd', '', String(v))]));
+  return dl;
+}
+let msgTimer;
+function say(text) {
+  clearTimeout(msgTimer);
+  $('msg').textContent = text;
+  $('msg').hidden = !text;
+  if (text) msgTimer = setTimeout(() => { $('msg').hidden = true; }, 8000);
+}
+
+/* ---------- Nachrichten vom Geraet ---------- */
+function handle(d) {
+  switch (d.t) {
+  case 'hello':
+    clearTimeout(helloTimer);
+    $('dev').textContent = d.name;
+    $('state').textContent = link && link.demo ? 'Beispieldaten' : 'verbunden';
+    break;
+  case 'lan':
+    if (d.reset || !d.link) nbrs.clear();
+    lan = d; drawLan(); break;
+  case 'nbr':
+    nbrs.set([d.proto, d.chassis, d.port].join('|'), d); drawLan(); break;
+  case 'scan':
+    if (d.busy) { aps = []; busy(true); } else { busy(false); drawAps(d.best); }
+    break;
+  case 'ap': aps.push(d); break;
+  case 'meas':
+    if (!d.on) { meas = null; drawMeas(); }
+    break;
+  case 'm':
+    if (!meas) return;
+    meas.last = d; meas.lost = false;
+    meas.hist.push(d.rssi);
+    if (meas.hist.length > 90) meas.hist.shift();
+    drawMeas(); break;
+  case 'lost': if (meas) { meas.lost = true; drawMeas(); } break;
+  case 'ref': if (meas) { meas.ref = d.v; drawMeas(); } break;
+  case 'err': say(d.msg); break;
+  }
+}
+
+let pending = '';
+let decoder;
+function receive(view) {
+  pending += decoder.decode(view, { stream: true });
+  let i;
+  while ((i = pending.indexOf('\n')) >= 0) {
+    const line = pending.slice(0, i).trim();
+    pending = pending.slice(i + 1);
+    if (line[0] !== '{') continue;           // Klartext fuer Terminal-Apps ueberspringen
+    let d;
+    try { d = JSON.parse(line); } catch { continue; }
+    handle(d);
+  }
+}
+
+/* ---------- LAN ---------- */
+function drawLan() {
+  const list = [...nbrs.values()];
+  $('nbrs').replaceChildren(...list.map(n => {
+    const vlans = n.vlans.map(([id, name]) => [id, name]);
+    for (const id of [n.pvid, n.voice, n.mgmt]) if (id && !vlans.some(v => v[0] === id)) vlans.push([id, '']);
+    vlans.sort((a, b) => a[0] - b[0]);
+    const role = id => [id === n.pvid && 'untagged', id === n.voice && 'Telefonie', id === n.mgmt && 'Management'].filter(Boolean).join(', ');
+    const ul = el('ul', 'vl', ...vlans.map(([id, name]) => el('li', '', el('b', '', String(id)), el('span', '', name), el('em', '', role(id)))));
+    return el('article', 'card nbr',
+      el('strong', 'tape', n.port),
+      el('div', 'sw', n.name || 'Switch ohne Namen'),
+      el('div', 'dim small', n.kind + ' · ' + n.proto + (n.desc && n.desc !== n.port ? ' · ' + n.desc : '')),
+      vlans.length ? ul : el('p', 'dim small', 'Der Switch meldet keine VLANs.'),
+      n.more ? el('p', 'dim small', 'Es gibt weitere VLANs, die nicht angezeigt werden.') : null,
+      rows(el('dl'), [['Switch-IP', n.ip], ['Chassis', n.chassis !== n.name && n.chassis], ['Typ', n.sys]]));
+  }));
+
+  const c = $('linkcard');
+  if (!lan) return c.replaceChildren(el('p', 'dim', 'Frage Gerät ab …'));
+  if (!lan.link) return c.replaceChildren(el('b', '', 'Kein Link'), el('p', 'dim small', 'Netzwerkkabel einstecken. Bleibt es dabei, ist der Port vermutlich aus oder nicht gepatcht.'));
+  const dl = rows(el('dl'), [
+    ['Link', lan.speed + ' Mbit/s ' + (lan.full ? 'Vollduplex' : 'Halbduplex')],
+    ['IP-Adresse', lan.ip || 'noch keine (DHCP)'], ['Maske', lan.mask], ['Gateway', lan.gw],
+    ['Getaggt gesehen', (lan.tagged || []).join(', ')]]);
+  dl.style.marginTop = 0;
+  c.replaceChildren(...(list.length ? [] : [el('b', '', 'Warte auf den Switch …'),
+    el('p', 'dim small', 'Das dauert bis zu einer Minute. Switches ohne LLDP oder CDP melden sich nie.'), el('br')]), dl);
+}
+
+/* ---------- WLAN ---------- */
+const level = r => r >= -67 ? 'good' : r >= -75 ? 'mid' : 'bad';
+const word = r => r >= -55 ? 'Sehr gut' : r >= -67 ? 'Gut' : r >= -75 ? 'Mäßig' : r >= -82 ? 'Schwach' : 'Unbrauchbar';
+const num = v => v.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+let busyTimer;
+function busy(on) {
+  clearTimeout(busyTimer);
+  $('scan').disabled = on;
+  $('scan').textContent = on ? 'Suche läuft …' : 'WLANs suchen';
+  if (on) busyTimer = setTimeout(() => { busy(false); say('Keine Antwort vom Gerät. Bitte noch einmal suchen.'); }, 20000);
+}
+function drawAps(best) {
+  $('found').hidden = false;
+  $('best').textContent = aps.length ? aps.length + (aps.length === 1 ? ' WLAN' : ' WLANs') + ', freiester Kanal: ' + best : 'Keine WLANs gefunden';
+  $('aps').hidden = !aps.length;
+  $('aps').replaceChildren(...aps.map(a => {
+    const weak = a.sec.endsWith('!');
+    const b = el('button', 'ap', el('b', '', a.ssid || '(versteckt)'), el('i', level(a.rssi), a.rssi + ' dBm'),
+      el('small', weak ? 'bad' : '', weak ? (a.sec === 'offen!' ? 'Offen, ohne Passwort' : a.sec.slice(0, -1) + ', unsicher') : a.sec), el('small', '', 'Kanal ' + a.ch));
+    b.onclick = () => {
+      meas = { ap: a, hist: [], last: null, ref: null, lost: false };
+      drawMeas(); scrollTo(0, 0);
+      send('mess ' + a.nr);
+    };
+    return b;
+  }));
+}
+function drawMeas() {
+  $('lview').hidden = !!meas;
+  $('mview').hidden = !meas;
+  if (!meas) return;
+  const { ap, last, ref, lost } = meas;
+  $('mname').textContent = (ap.ssid || '(versteckt)') + ', Kanal ' + ap.ch;
+  const wall = last && last.diff !== undefined;
+  const big = !last ? '…' : wall ? (last.diff > 0 ? '+' : '') + num(last.diff) : String(last.rssi);
+  $('big').replaceChildren(big, el('small', '', wall ? 'dB Dämpfung' : last ? 'dBm' : ''));
+  $('qual').className = 'small ' + (lost ? 'bad' : last ? level(last.avg) : 'dim');
+  $('qual').textContent = lost ? 'Kein Signal vom Access Point' : last ? word(last.avg) + (wall ? ', aktuell ' + last.rssi + ' dBm' : '') : 'Warte auf Messwerte';
+  rows($('mdata'), last ? [
+    ['Durchschnitt', num(last.avg) + ' dBm'],
+    ['Schwankung', last.min + ' bis ' + last.max + ' dBm'],
+    ref !== null ? ['Bezugspunkt', num(ref) + ' dBm'] : ['Dämpfung geschätzt', '~' + Math.round(last.loss) + ' dB']] : []);
+  $('ref').disabled = meas.hist.length < 5;
+  $('ref').textContent = ref === null ? 'Bezugspunkt hier setzen' : 'Bezugspunkt neu setzen';
+  $('reftip').textContent = ref === null
+    ? 'Für die Wanddämpfung: vor der Wand setzen, dann dahinter gehen und 5 Sekunden warten.'
+    : 'Positiver Wert: Das Signal ist hier schwächer als am Bezugspunkt.';
+  graph();
+}
+function graph() {
+  const c = $('graph'), r = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+  if (!w) return;
+  c.width = w * r; c.height = h * r;
+  const g = c.getContext('2d'), css = getComputedStyle(document.documentElement), col = n => css.getPropertyValue(n).trim();
+  g.scale(r, r);
+  const top = -25, bot = -95, y = v => 6 + (Math.min(top, Math.max(bot, v)) - top) / (bot - top) * (h - 12);
+  g.font = '12px -apple-system,system-ui,sans-serif'; g.textBaseline = 'middle';
+  for (const v of [-30, -50, -70, -90]) {
+    g.fillStyle = col('--dim'); g.fillText(v, 0, y(v));
+    g.strokeStyle = col('--line'); g.lineWidth = 1;
+    g.beginPath(); g.moveTo(30, y(v)); g.lineTo(w, y(v)); g.stroke();
+  }
+  if (meas.ref !== null) {
+    g.strokeStyle = col('--mid'); g.lineWidth = 2; g.setLineDash([6, 5]);
+    g.beginPath(); g.moveTo(30, y(meas.ref)); g.lineTo(w, y(meas.ref)); g.stroke(); g.setLineDash([]);
+  }
+  const p = meas.hist, x = i => w - 4 - (p.length - 1 - i) * (w - 38) / 89;
+  if (!p.length) return;
+  g.strokeStyle = g.fillStyle = col('--act'); g.lineWidth = 2.5; g.lineJoin = 'round';
+  g.beginPath(); p.forEach((v, i) => i ? g.lineTo(x(i), y(v)) : g.moveTo(x(i), y(v))); g.stroke();
+  g.beginPath(); g.arc(x(p.length - 1), y(p[p.length - 1]), 4, 0, 7); g.fill();
+}
+
+/* ---------- Verbindung ---------- */
+let helloTimer, wake = null;
+async function keepAwake() {
+  try { if (link && navigator.wakeLock) wake = await navigator.wakeLock.request('screen'); } catch { /* nur Komfort */ }
+}
+function opened(l, name) {
+  reset(); pending = ''; decoder = new TextDecoder();
+  link = l;
+  $('dev').textContent = name; $('state').textContent = 'verbinde …';
+  $('start').hidden = true; $('top').hidden = $('tabs').hidden = false;
+  $('found').hidden = true; busy(false); say('');
+  drawLan(); drawMeas(); show('lan'); keepAwake();
+}
+function closed(text) {
+  if (!link) return;
+  link = null; clearTimeout(helloTimer); busy(false); reset(); drawMeas();
+  if (wake) { wake.release().catch(() => {}); wake = null; }
+  for (const id of ['top', 'tabs', 'lan', 'wlan']) $(id).hidden = true;
+  $('start').hidden = false;
+  say(text || '');
+}
+function send(text) {
+  if (link) link.send(text).catch(() => say('Befehl kam nicht an. Bitte noch einmal versuchen.'));
+}
+
+async function connect() {
+  $('connect').disabled = true;
+  let device;
+  try {
+    device = await navigator.bluetooth.requestDevice({ filters: [{ namePrefix: 'Velnet' }], optionalServices: [NUS] });
+    $('connect').textContent = 'Verbinde …';
+    const server = await device.gatt.connect();
+    const svc = await server.getPrimaryService(NUS);
+    const rx = await svc.getCharacteristic(RX), tx = await svc.getCharacteristic(TX);
+    let queue = Promise.resolve();         // GATT erlaubt nur einen Schreibvorgang gleichzeitig
+    const write = text => {
+      const data = new TextEncoder().encode(text);
+      const job = queue.then(() => rx.writeValueWithResponse ? rx.writeValueWithResponse(data) : rx.writeValue(data));
+      queue = job.catch(() => {});
+      return job;
+    };
+    const me = { send: write, close: () => device.gatt.disconnect() };
+    device.addEventListener('gattserverdisconnected', () => {
+      if (link === me) closed('Verbindung zu Velnet verloren. Näher herangehen und neu verbinden.');
+    }, { once: true });
+    tx.addEventListener('characteristicvaluechanged', e => { if (link === me) receive(e.target.value); });
+    opened(me, device.name || 'Velnet');
+    await tx.startNotifications();
+    await write('app');
+    helloTimer = setTimeout(() => say('Das Gerät antwortet nicht im App-Format. Bitte die neue Firmware aufspielen.'), 8000);
+  } catch (e) {
+    const cancelled = !device && e && (e.name === 'NotFoundError' || /cancel/i.test(e.message || ''));
+    if (device && device.gatt.connected) { const l = link; link = null; device.gatt.disconnect(); link = l; }
+    const text = cancelled ? '' : 'Verbindung fehlgeschlagen. Ist Velnet eingeschaltet, in der Nähe und nicht mit einem anderen Handy verbunden?';
+    if (link) closed(text); else say(text);
+  } finally {
+    $('connect').disabled = false;
+    $('connect').textContent = 'Mit Velnet verbinden';
+  }
+}
+
+/* ---------- Demo ---------- */
+function demo() {
+  const timers = new Set();
+  let run = 0, ref = null, vals = [];
+  const later = (ms, d) => { const t = setTimeout(() => { timers.delete(t); if (link === me) handle(d); }, ms); timers.add(t); };
+  const status = r => ({ t: 'lan', reset: r, link: 1, speed: 100, full: 1, ip: '192.168.10.57', mask: '255.255.255.0', gw: '192.168.10.1', tagged: [20, 30] });
+  const me = {
+    demo: true,
+    close: () => { clearInterval(run); timers.forEach(clearTimeout); },
+    send: async cmd => {
+      if (cmd === 'app' || cmd === 'lan') {
+        if (cmd === 'app') handle({ t: 'hello', name: 'Velnet-Demo', api: 1 });
+        handle(status(1));
+        later(cmd === 'app' ? 900 : 200, { t: 'nbr', proto: 'LLDP', kind: 'Switch', name: 'sw-eg-01', port: 'Gi1/0/7', desc: 'Büro 12 links', chassis: '00:11:22:33:44:50', ip: '192.168.10.2', sys: 'Beispiel-Switch, 24 Ports', pvid: 10, voice: 20, mgmt: 0, more: 0, vlans: [[10, 'Office'], [20, 'VoIP'], [30, 'Gäste']] });
+      } else if (cmd === 'wlan') {
+        handle({ t: 'scan', busy: 1 });
+        [['Firma', -48, 6, 'WPA2/WPA3'], ['Firma-Gast', -49, 6, 'offen!'], ['Lager', -71, 1, 'WPA2'], ['', -78, 11, 'WPA2'], ['Nachbar', -86, 1, 'WPA2']]
+          .forEach(([ssid, rssi, ch, sec], i) => later(1200, { t: 'ap', nr: i + 1, ssid, rssi, ch, sec }));
+        later(1250, { t: 'scan', busy: 0, best: 11 });
+      } else if (cmd.startsWith('mess')) {
+        ref = null; vals = []; let n = 0;
+        const base = aps[+cmd.slice(5) - 1].rssi;
+        handle({ t: 'meas', on: 1 });
+        clearInterval(run);
+        run = setInterval(() => {
+          const v = Math.round(base - (ref === null ? 0 : 9) + 2 * Math.sin(n++ / 2) + Math.random() * 2 - 1);
+          vals.push(v);
+          const a = vals.slice(-8), avg = a.reduce((x, y) => x + y) / a.length;
+          const d = { t: 'm', rssi: v, avg, min: Math.min(...vals), max: Math.max(...vals), loss: 20 - avg };
+          if (ref !== null) d.diff = ref - avg;
+          handle(d);
+        }, 500);
+      } else if (cmd === 'ref') {
+        const a = vals.slice(-8); ref = a.reduce((x, y) => x + y) / a.length; vals = [];
+        handle({ t: 'ref', v: ref });
+      } else if (cmd === 'stop') { clearInterval(run); handle({ t: 'meas', on: 0 }); }
+    },
+  };
+  opened(me, 'Velnet-Demo');
+  send('app');
+}
+
+/* ---------- Bedienung ---------- */
+function show(t) {
+  tab = t;
+  for (const id of ['lan', 'wlan']) $(id).hidden = id !== t;
+  document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
+  if (meas) drawMeas();
+}
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { show(b.dataset.tab); scrollTo(0, 0); });
+$('connect').onclick = connect;
+$('demo').onclick = demo;
+$('bye').onclick = () => { const l = link; closed(); if (l) l.close(); };
+$('reload').onclick = () => send('lan');
+$('scan').onclick = () => { busy(true); send('wlan'); };
+$('ref').onclick = () => send('ref');
+$('stop').onclick = () => { meas = null; drawMeas(); send('stop'); };
+addEventListener('resize', () => { if (meas) graph(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) keepAwake(); });
+
+if (!navigator.bluetooth) {
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  $('connect').disabled = true;
+  $('nobt').hidden = false;
+  $('nobt').textContent = !isSecureContext ? 'Bluetooth geht nur, wenn die Seite über https:// geöffnet ist.'
+    : ios ? 'Safari und Chrome können auf dem iPhone kein Bluetooth. Öffne diese Adresse in der kostenlosen App Bluefy.'
+    : 'Dieser Browser kann kein Bluetooth. Nimm Chrome auf Android oder Bluefy auf dem iPhone.';
+}
+</script>
+</body>
+</html>
